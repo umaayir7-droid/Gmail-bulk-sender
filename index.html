@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gmail Bulk Sender</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://apis.google.com/js/api.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+    const { Mail, Send, Users, CheckCircle, AlertCircle, Github, Code, LogIn, LogOut } = lucide;
+
+    // Import Lucide icons
+    const script = document.createElement('script');
+    script.src = 'https://unpkg.com/lucide@latest';
+    document.head.appendChild(script);
+
+    const EmailAgent = () => {
+      const [step, setStep] = useState('compose');
+      const [isSignedIn, setIsSignedIn] = useState(false);
+      const [userEmail, setUserEmail] = useState('');
+      const [email, setEmail] = useState({
+        recipients: '',
+        subject: '',
+        body: ''
+      });
+      const [status, setStatus] = useState(null);
+
+      useEffect(() => {
+        const loadIcons = () => {
+          if (window.lucide) {
+            window.lucide.createIcons();
+          }
+        };
+        setTimeout(loadIcons, 100);
+      }, [step, status]);
+
+      useEffect(() => {
+        if (window.gapi) {
+          window.gapi.load('client:auth2', initClient);
+        }
+      }, []);
+
+      const initClient = () => {
+        const CLIENT_ID = 'YOUR_CLIENT_ID.apps.googleusercontent.com';
+        const API_KEY = 'YOUR_API_KEY';
+        const DISCOVERY_DOCS = ['https://www.googleapis.com/discovery/v1/apis/gmail/v1/rest'];
+        const SCOPES = 'https://www.googleapis.com/auth/gmail.send';
+
+        window.gapi.client.init({
+          apiKey: API_KEY,
+          clientId: CLIENT_ID,
+          discoveryDocs: DISCOVERY_DOCS,
+          scope: SCOPES
+        }).then(() => {
+          const authInstance = window.gapi.auth2.getAuthInstance();
+          authInstance.isSignedIn.listen(updateSigninStatus);
+          updateSigninStatus(authInstance.isSignedIn.get());
+        }).catch(error => {
+          setStatus({
+            type: 'error',
+            message: 'Gmail API not configured. Check Setup Guide for instructions.'
+          });
+        });
+      };
+
+      const updateSigninStatus = (isSignedIn) => {
+        setIsSignedIn(isSignedIn);
+        if (isSignedIn && window.gapi.auth2) {
+          const profile = window.gapi.auth2.getAuthInstance().currentUser.get().getBasicProfile();
+          setUserEmail(profile.getEmail());
+          setStatus({
+            type: 'success',
+            message: `Connected as ${profile.getEmail()}`
+          });
+        } else {
+          setUserEmail('');
+        }
+      };
+
+      const handleSignIn = () => {
+        if (window.gapi.auth2) {
+          window.gapi.auth2.getAuthInstance().signIn();
+        } else {
+          setStatus({
+            type: 'error',
+            message: 'Please configure Gmail API first. See Setup Guide.'
+          });
+        }
+      };
+
+      const handleSignOut = () => {
+        if (window.gapi.auth2) {
+          window.gapi.auth2.getAuthInstance().signOut();
+          setStatus(null);
+        }
+      };
+
+      const handleInputChange = (field, value) => {
+        setEmail(prev => ({ ...prev, [field]: value }));
+      };
+
+      const validateEmail = (email) => {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      };
+
+      const parseRecipients = () => {
+        const recipients = email.recipients
+          .split(/[,;\n]/)
+          .map(r => r.trim())
+          .filter(r => r);
+        
+        const valid = recipients.filter(validateEmail);
+        const invalid = recipients.filter(r => !validateEmail(r));
+        
+        return { valid, invalid, total: recipients.length };
+      };
+
+      const createMessage = (to, subject, body) => {
+        const message = [
+          `To: ${to}`,
+          `Subject: ${subject}`,
+          '',
+          body
+        ].join('\n');
+
+        const encodedMessage = bt​​​​​​​​​​​​​​​​
